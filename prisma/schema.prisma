@@ -1,0 +1,90 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+// Get a free hosted Postgres database in seconds: `npx create-db`
+
+generator client {
+  provider = "prisma-client"
+  output   = "../generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum TenantStatus {
+  ACTIVE
+  INACTIVE
+}
+
+enum Role {
+  ADMIN
+  EDITOR
+  VIEWER
+}
+
+model Tenant {
+  id  String  @id @default(uuid())
+  name  String
+  slug  String  @unique
+  status  TenantStatus  @default(ACTIVE)
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+  deletedAt DateTime?
+
+  users User[]
+  blueprints  Blueprint[]
+  documents Document[]
+
+}
+
+model User {
+  id  String @id @default(uuid())
+  email String @unique
+  name  String
+  password  String
+  role  Role  @default(EDITOR)
+  tenantId  String
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+  deletedAt DateTime?
+
+  tenant  Tenant  @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  documents Document[]
+
+  @@index([tenantId])
+
+}
+
+model Blueprint {
+  id  String  @id @default(uuid())
+  name  String
+  schema  Json      // Dynamic field definitions
+  tenantId  String
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+  deletedAt DateTime?
+
+  tenant  Tenant  @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  documents Document[]
+
+  @@unique([tenantId, name]) // Two tenants can both have a "Blog" blueprint, one tenant cannot have duplicates
+}
+
+model Document {
+  id  String  @id @default(uuid())
+  title String
+  data  Json      // Actual CMS content stored as Postgres JSONB
+  tenantId  String    // Denormalized for fast queries & Postgres RLS
+  blueprintId String?   // Optional in Week 2; enforced in Week 3
+  createdById String
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+  deletedAt DateTime?
+
+  tenant  Tenant  @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  blueprint Blueprint? @relation(fields: [blueprintId], references: [id], onDelete: SetNull)
+  createdBy User  @relation(fields: [createdById], references: [id])
+
+  @@index([tenantId, createdAt(sort: Desc)])
+}
