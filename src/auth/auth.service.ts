@@ -58,7 +58,7 @@ export class AuthService {
             return { tenant, user }
         })
 
-        const accessToken = this.signToken(user.id, tenant.id, user.role)
+        const accessToken = await this.signToken(user.id, tenant.id, user.role)
 
         return {
             accessToken,
@@ -92,7 +92,7 @@ export class AuthService {
             throw new UnauthorizedException('Invalid email or password')
         }
 
-        const accessToken = this.signToken(user.id, user.tenantId, user.role)
+        const accessToken = await this.signToken(user.id, user.tenantId, user.role)
 
         return {
             accessToken,
