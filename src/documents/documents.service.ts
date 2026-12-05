@@ -58,7 +58,7 @@ export class DocumentsService {
         })
     }
 
-    async remove(tenantId: string, id: string) {
+    async delete(tenantId: string, id: string) {
         const result = await this.prisma.document.updateMany({
             where: {
                 id,
