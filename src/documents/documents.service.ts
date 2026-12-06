@@ -19,16 +19,38 @@ export class DocumentsService {
         })
     }
 
-    findAll(tenantId: string) {
-        return this.prisma.document.findMany({
-            where: {
+    async findAll(tenantId: string, page = 1, limit = 20) {
+        const safePage = Math.max(1, page)
+        const safeLimit = Math.max(100, Math.max(1, limit))
+        const skip = (safePage - 1) * safeLimit
+
+        const where = {
                 tenantId,
                 deletedAt: null
-            },
-            orderBy: {
-                createdAt: 'desc'
+            };
+
+        const [data, total] = await Promise.all([
+            this.prisma.document.findMany({
+                where: where,
+                orderBy: {
+                    createdAt: 'desc'
+                },
+                skip,
+                take: safeLimit
+            }),
+            this.prisma.document.count({ where })
+
+        ])
+
+        return {
+            data,
+            meta: {
+                total,
+                page: safePage,
+                limit: safeLimit,
+                totalPages: Math.ceil(total / safeLimit)
             }
-        })
+        }
     }
 
     async findOne(tenantId: string, id: string) {
