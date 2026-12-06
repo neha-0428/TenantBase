@@ -1,7 +1,8 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import { ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { CreateDocumentDTO, UpdateDocumentDTO } from './dto/documents.dto.js';
 import { Prisma } from '../generated/prisma/client.js';
+import { AuthUser } from '../auth/guards/jwt-auth.guard.js';
 
 @Injectable()
 export class DocumentsService {
@@ -46,8 +47,12 @@ export class DocumentsService {
         return doc
     }
 
-    async update(tenantId: string, id: string, dto: UpdateDocumentDTO) {
-        await this.findOne(tenantId, id)
+    async update(user: AuthUser, tenantId: string, id: string, dto: UpdateDocumentDTO) {
+        const doc = await this.findOne(tenantId, id)
+        
+        if (user.role === 'EDITOR' && doc.createdById !== user.userId) {
+            throw new ForbiddenException('Editors can only update their own documents')
+        }
 
         return this.prisma.document.update({
             where: { id },
@@ -58,21 +63,22 @@ export class DocumentsService {
         })
     }
 
-    async delete(tenantId: string, id: string) {
-        const result = await this.prisma.document.updateMany({
+    async delete(user: AuthUser, tenantId: string, id: string) {
+
+        const doc = await this.findOne(tenantId, id)
+        
+        if (user.role === 'EDITOR' && doc.createdById !== user.userId) {
+            throw new ForbiddenException('Editors can only update their own documents')
+        }
+
+        await this.prisma.document.update({
             where: {
-                id,
-                tenantId,
-                deletedAt: null
+                id: doc.id
             },
             data: {
                 deletedAt: new Date()
             }
         })
-
-        if (result.count === 0) {
-            throw new NotFoundException('Document Not Found')
-        }
 
         return { message: 'Document deleted successfully' };
     }
