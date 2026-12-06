@@ -31,7 +31,7 @@ export class DocumentsService {
     }
 
     async findOne(tenantId: string, id: string) {
-        const doc = this.prisma.document.findFirst({
+        const doc = await this.prisma.document.findFirst({
             where: {
                 id,
                 tenantId,
