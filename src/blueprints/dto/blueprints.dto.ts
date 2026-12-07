@@ -27,5 +27,5 @@ export const updateBlueprintSchema = z.object({
 })
 
 export type BlueprintDefinition = z.infer<typeof blueprintDefinitionSchema>
-export type createBlueprintDTO = z.infer<typeof createBlueprintSchema>
-export type updateBlueprintDTO = z.infer<typeof updateBlueprintSchema>
+export type CreateBlueprintDTO = z.infer<typeof createBlueprintSchema>
+export type UpdateBlueprintDTO = z.infer<typeof updateBlueprintSchema>
