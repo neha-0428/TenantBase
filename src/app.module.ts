@@ -7,6 +7,9 @@ import { AuthModule } from './auth/auth.module.js';
 import { ConfigModule } from '@nestjs/config';
 import { DocumentsModule } from './documents/documents.module.js';
 import { UsersModule } from './users/users.module.js';
+import { BlueprintsModule } from './blueprints/blueprints.module.js';
+import { ServiceModule } from './service/service.module.js';
+import { ControllerModule } from './controller/controller.module.js';
 
 export const { ObserveModule, ObserveInstrument } = createObserveModule();
 
@@ -27,6 +30,9 @@ export const { ObserveModule, ObserveInstrument } = createObserveModule();
     AuthModule,
     DocumentsModule,
     UsersModule,
+    BlueprintsModule,
+    ServiceModule,
+    ControllerModule,
   ],
   controllers: [AppController],
   providers: [AppService],
