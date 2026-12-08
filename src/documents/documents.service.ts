@@ -3,18 +3,22 @@ import { PrismaService } from '../prisma/prisma.service.js';
 import { CreateDocumentDTO, UpdateDocumentDTO } from './dto/documents.dto.js';
 import { Prisma } from '../generated/prisma/client.js';
 import { AuthUser } from '../auth/guards/jwt-auth.guard.js';
+import { BlueprintsService } from '../blueprints/blueprints.service.js';
 
 @Injectable()
 export class DocumentsService {
-    constructor(private prisma: PrismaService) {}
+    constructor(
+        private prisma: PrismaService,
+        private blueprintService: BlueprintsService
+    ) {}
 
-    create(tenantId: string, userId: string, dto: CreateDocumentDTO) {
+    create(user: AuthUser, dto: CreateDocumentDTO) {
         return this.prisma.document.create({
             data: {
                 title: dto.title.trim(),
                 data: dto.data as Prisma.InputJsonValue,
-                tenantId,
-                createdById: userId
+                tenantId: user.tenantId,
+                createdById: user.userId
             }
         })
     }
@@ -69,8 +73,8 @@ export class DocumentsService {
         return doc
     }
 
-    async update(user: AuthUser, tenantId: string, id: string, dto: UpdateDocumentDTO) {
-        const doc = await this.findOne(tenantId, id)
+    async update(user: AuthUser, id: string, dto: UpdateDocumentDTO) {
+        const doc = await this.findOne(user.tenantId, id)
         
         if (user.role === 'EDITOR' && doc.createdById !== user.userId) {
             throw new ForbiddenException('Editors can only update their own documents')
@@ -85,9 +89,9 @@ export class DocumentsService {
         })
     }
 
-    async delete(user: AuthUser, tenantId: string, id: string) {
+    async delete(user: AuthUser, id: string) {
 
-        const doc = await this.findOne(tenantId, id)
+        const doc = await this.findOne(user.tenantId, id)
         
         if (user.role === 'EDITOR' && doc.createdById !== user.userId) {
             throw new ForbiddenException('Editors can only update their own documents')
