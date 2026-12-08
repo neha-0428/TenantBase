@@ -2,6 +2,7 @@ import { z } from 'zod'
 
 export const createDocumentSchema = z.object({
   title: z.string().min(1, 'Title is required').max(200),
+  blueprintId: z.string().uuid('Invalid blueprint format').optional(),
   data: z.record(z.string(), z.unknown()).default({}),
 });
 
