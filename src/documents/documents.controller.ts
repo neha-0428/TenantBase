@@ -17,7 +17,7 @@ export class DocumentsController {
         @Req() req: AuthenticatedRequest,
         @Body(new ZodValidationPipe(createDocumentSchema)) dto: CreateDocumentDTO, 
     ) {
-        return this.documentService.create(req.user.tenantId, req.user.userId, dto)
+        return this.documentService.create(req.user, dto)
     }
 
     @Get()
@@ -44,7 +44,7 @@ export class DocumentsController {
         @Body(new ZodValidationPipe(updateDocumentSchema)) dto: UpdateDocumentDTO,
         @Param('id') id: string
     ) {
-        return this.documentService.update(req.user, req.user.tenantId, id, dto)
+        return this.documentService.update(req.user, id, dto)
     }
 
     @Delete(':id')
@@ -53,7 +53,7 @@ export class DocumentsController {
         @Req() req: AuthenticatedRequest,
         @Param('id') id: string
     ) {
-        return this.documentService.delete(req.user, req.user.tenantId, id)
+        return this.documentService.delete(req.user, id)
     }
 
     
