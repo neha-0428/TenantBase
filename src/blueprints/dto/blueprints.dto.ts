@@ -14,7 +14,7 @@ export const blueprintDefinitionSchema = z.object({
 })
 
 export const createBlueprintSchema = z.object({
-    title: z.string()
+    name: z.string()
             .min(2, 'A blueprint name must be atleast 2 characters'),
     schema: blueprintDefinitionSchema
 })

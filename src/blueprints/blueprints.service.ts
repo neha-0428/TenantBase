@@ -10,13 +10,15 @@ export class BlueprintsService {
 
     async create(tenantId: string, dto: CreateBlueprintDTO) {
         try {
-            await this.prisma.blueprint.create({
-                data: {
-                    name: dto.title.trim(),
-                    schema: dto.schema as Prisma.InputJsonValue,
-                    tenantId
-                }
-            })
+            return await this.prisma.withTenant(tenantId, (tx) => 
+                tx.blueprint.create({
+                    data: {
+                        name: dto.name.trim(),
+                        schema: dto.schema as Prisma.InputJsonValue,
+                        tenantId
+                    }
+                })
+            )
         } catch (error) {
             if (error instanceof PrismaClientKnownRequestError && error.code === 'P2002') {
                 throw new ConflictException('A blueprint with this name already exists in your workspace')
@@ -27,23 +29,27 @@ export class BlueprintsService {
     }
 
     findAll(tenantId: string) {
-        return this.prisma.blueprint.findMany({
-            where: { 
-                tenantId,
-                deletedAt: null
-            },
-            orderBy: { createdAt: 'desc' }
-        })
+        return this.prisma.withTenant(tenantId, (tx) => 
+            tx.blueprint.findMany({
+                where: { 
+                    tenantId,
+                    deletedAt: null
+                },
+                orderBy: { createdAt: 'desc' }
+            })
+        )
     }
 
     async findOne(tenantId: string, id: string) {
-        const blueprint = await this.prisma.blueprint.findFirst({
-            where: {
-                id,
-                tenantId: tenantId,
-                deletedAt: null
-            }
-        })
+        const blueprint = await this.prisma.withTenant(tenantId, (tx) => 
+            tx.blueprint.findFirst({
+                where: {
+                    id,
+                    tenantId: tenantId,
+                    deletedAt: null
+                }
+            })
+        )
 
         if (!blueprint) {
             throw new NotFoundException('Blueprint Not Found')
@@ -56,13 +62,15 @@ export class BlueprintsService {
         await this.findOne(tenantId, id)
 
         try {
-            return await this.prisma.blueprint.update({
-                where: { id },
-                data: {
-                    ...(dto.name !== undefined && { name: dto.name.trim() }),
-                    ...(dto.schema !== undefined && { schema: dto.schema as Prisma.InputJsonValue })
-                }
-            })
+            return await this.prisma.withTenant(tenantId, (tx) => 
+                tx.blueprint.update({
+                    where: { id },
+                    data: {
+                        ...(dto.name !== undefined && { name: dto.name.trim() }),
+                        ...(dto.schema !== undefined && { schema: dto.schema as Prisma.InputJsonValue })
+                    }
+                })
+            )
         } catch (error) {
             if (error instanceof PrismaClientKnownRequestError && error.code === 'P2002') {
                 throw new ConflictException('A blueprint with this name already exists in this workspace')
@@ -75,16 +83,18 @@ export class BlueprintsService {
     async delete(tenantId: string, id: string) {
         await this.findOne(tenantId, id)
 
-        const result = await this.prisma.blueprint.updateMany({
-            where: {
-                id,
-                tenantId,
-                deletedAt: null
-            },
-            data: {
-                deletedAt: new Date()
-            }
-        })
+        const result = await this.prisma.withTenant(tenantId, (tx) => 
+            tx.blueprint.updateMany({
+                where: {
+                    id,
+                    tenantId,
+                    deletedAt: null
+                },
+                data: {
+                    deletedAt: new Date()
+                }
+            })
+        )
 
         if (result.count === 0) {
             throw new NotFoundException('No Blueprint found')

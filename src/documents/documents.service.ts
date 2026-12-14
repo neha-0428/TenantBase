@@ -15,34 +15,44 @@ export class DocumentsService {
     ) {}
 
     async create(user: AuthUser, dto: CreateDocumentDTO) {
-        let validatedData: Record<string, unknown> = dto.data
+        return this.prisma.withTenant(user.tenantId, async (tx) => {
 
-        if (dto.blueprintId) {
-            const blueprint = await this.blueprintService.findOne(
-                user.tenantId,
-                dto.blueprintId
-            )
-            
-            validatedData = validateDataAgainstBlueprint(
-                blueprint.schema as BlueprintDefinition,
-                dto.data
-            )
-        }
+            let validatedData: Record<string, unknown> = dto.data
+    
+            if (dto.blueprintId) {
+                const blueprint = await tx.blueprint.findFirst({
+                    where: {
+                        id: dto.blueprintId,
+                        tenantId: user.tenantId,
+                        deletedAt: null
+                    }
+                })
 
-        return this.prisma.document.create({
-            data: {
-                title: dto.title.trim(),
-                data: validatedData as Prisma.InputJsonValue,
-                tenantId: user.tenantId,
-                createdById: user.userId,
-                blueprintId: dto.blueprintId ?? null
+                if (!blueprint) {
+                    throw new NotFoundException('Blueprint Not Found')
+                }
+                
+                validatedData = validateDataAgainstBlueprint(
+                    blueprint.schema as BlueprintDefinition,
+                    dto.data
+                )
             }
+    
+            return tx.document.create({
+                data: {
+                    title: dto.title.trim(),
+                    data: validatedData as Prisma.InputJsonValue,
+                    tenantId: user.tenantId,
+                    createdById: user.userId,
+                    blueprintId: dto.blueprintId ?? null
+                }
+            })
         })
     }
 
     async findAll(tenantId: string, page = 1, limit = 20) {
         const safePage = Math.max(1, page)
-        const safeLimit = Math.max(100, Math.max(1, limit))
+        const safeLimit = Math.min(100, Math.max(1, limit))
         const skip = (safePage - 1) * safeLimit
 
         const where = {
@@ -50,18 +60,18 @@ export class DocumentsService {
                 deletedAt: null
             };
 
-        const [data, total] = await Promise.all([
-            this.prisma.document.findMany({
+        const [data, total] = await this.prisma.withTenant(tenantId, async (tx) => {
+            const rows = await tx.document.findMany({
                 where: where,
                 orderBy: {
                     createdAt: 'desc'
                 },
                 skip,
                 take: safeLimit
-            }),
-            this.prisma.document.count({ where })
-
-        ])
+            });
+            const count = await tx.document.count({ where })
+            return [rows, count] as const;
+        })
 
         return {
             data,
@@ -75,13 +85,15 @@ export class DocumentsService {
     }
 
     async findOne(tenantId: string, id: string) {
-        const doc = await this.prisma.document.findFirst({
-            where: {
-                id,
-                tenantId,
-                deletedAt: null
-            }
-        })
+        const doc = await this.prisma.withTenant(tenantId, async (tx) => 
+            tx.document.findFirst({
+                where: {
+                    id,
+                    tenantId,
+                    deletedAt: null
+                }
+            })
+        )
 
         if (!doc) {
             throw new NotFoundException('Document Not Found')
@@ -91,70 +103,96 @@ export class DocumentsService {
     }
 
     async update(user: AuthUser, id: string, dto: UpdateDocumentDTO) {
-        const doc = await this.findOne(user.tenantId, id)
-        
-        if (user.role === 'EDITOR' && doc.createdById !== user.userId) {
-            throw new ForbiddenException('Editors can only update their own documents')
-        }
+        return this.prisma.withTenant(user.tenantId, async (tx) => {
 
-        let dataToSave: Record<string, unknown> | undefined
+            const doc = await tx.document.findFirst({
+                where: {
+                    id,
+                    tenantId: user.tenantId,
+                    deletedAt: null
+                }
+            })
 
-        if (dto.data !== undefined) {
-            const existingData = doc.data && typeof doc.data === 'object' && !Array.isArray(doc.data)
-            ? (doc.data as Record<string, unknown>)
-            : {}
-
-            const mergedData = { ...existingData, ...dto.data }
-
-            if (doc.blueprintId) {
-                const blueprint = await this.prisma.blueprint.findFirst({
-                    where: {
-                        id: doc.blueprintId,
-                        tenantId: user.tenantId,
-                        deletedAt: null
+            if (!doc) {
+                throw new NotFoundException('Document Not Found!')
+            }
+            
+            if (user.role === 'EDITOR' && doc.createdById !== user.userId) {
+                throw new ForbiddenException('Editors can only update their own documents')
+            }
+    
+            let dataToSave: Record<string, unknown> | undefined
+    
+            if (dto.data !== undefined) {
+                const existingData = doc.data && typeof doc.data === 'object' && !Array.isArray(doc.data)
+                ? (doc.data as Record<string, unknown>)
+                : {}
+    
+                const mergedData = { ...existingData, ...dto.data }
+    
+                if (doc.blueprintId) {
+                    const blueprint = await tx.blueprint.findFirst({
+                        where: {
+                            id: doc.blueprintId,
+                            tenantId: user.tenantId,
+                            deletedAt: null
+                        }
+                    })
+    
+                    if (blueprint) {
+                        dataToSave = validateDataAgainstBlueprint(
+                            blueprint.schema as BlueprintDefinition,
+                            mergedData
+                        )
+                    } else {
+                        dataToSave = mergedData
                     }
-                })
-
-                if (blueprint) {
-                    dataToSave = validateDataAgainstBlueprint(
-                        blueprint.schema as BlueprintDefinition,
-                        mergedData
-                    )
                 } else {
                     dataToSave = mergedData
                 }
-            } else {
-                dataToSave = mergedData
             }
-        }
-
-        return this.prisma.document.update({
-            where: { id },
-            data: {
-                ...(dto.title !== undefined && { title: dto.title?.trim() }),
-                ...(dataToSave !== undefined && { data: dataToSave as Prisma.InputJsonValue })
-            }
+    
+            return tx.document.update({
+                where: { id },
+                data: {
+                    ...(dto.title !== undefined && { title: dto.title?.trim() }),
+                    ...(dataToSave !== undefined && { data: dataToSave as Prisma.InputJsonValue })
+                }
+            })
         })
     }
 
     async delete(user: AuthUser, id: string) {
+        return this.prisma.withTenant(user.tenantId, async (tx) => {
+            
+            const doc = await tx.document.findFirst({
+                where: {
+                    id,
+                    tenantId: user.tenantId,
+                    deletedAt: null
+                }
+            })
 
-        const doc = await this.findOne(user.tenantId, id)
-        
-        if (user.role === 'EDITOR' && doc.createdById !== user.userId) {
-            throw new ForbiddenException('Editors can only update their own documents')
-        }
-
-        await this.prisma.document.update({
-            where: {
-                id: doc.id
-            },
-            data: {
-                deletedAt: new Date()
+            if (!doc) {
+                throw new NotFoundException('Document Not Found!')
             }
+            
+            if (user.role === 'EDITOR' && doc.createdById !== user.userId) {
+                throw new ForbiddenException('Editors can only update their own documents')
+            }
+    
+            await tx.document.update({
+                where: {
+                    id: doc.id
+                },
+                data: {
+                    deletedAt: new Date()
+                }
+            })
+    
+            return { message: 'Document deleted successfully' };
         })
 
-        return { message: 'Document deleted successfully' };
     }
 
 
