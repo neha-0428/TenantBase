@@ -3,7 +3,6 @@ import { PrismaService } from '../prisma/prisma.service.js';
 import { CreateDocumentDTO, UpdateDocumentDTO } from './dto/documents.dto.js';
 import { Prisma } from '../generated/prisma/client.js';
 import { AuthUser } from '../auth/guards/jwt-auth.guard.js';
-import { BlueprintsService } from '../blueprints/blueprints.service.js';
 import { validateDataAgainstBlueprint } from '../blueprints/blueprint-validator.js';
 import { BlueprintDefinition } from '../blueprints/dto/blueprints.dto.js';
 
@@ -11,7 +10,6 @@ import { BlueprintDefinition } from '../blueprints/dto/blueprints.dto.js';
 export class DocumentsService {
     constructor(
         private prisma: PrismaService,
-        private blueprintService: BlueprintsService
     ) {}
 
     async create(user: AuthUser, dto: CreateDocumentDTO) {
@@ -178,7 +176,7 @@ export class DocumentsService {
             }
             
             if (user.role === 'EDITOR' && doc.createdById !== user.userId) {
-                throw new ForbiddenException('Editors can only update their own documents')
+                throw new ForbiddenException('Editors can only delete their own documents')
             }
     
             await tx.document.update({
