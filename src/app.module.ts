@@ -10,6 +10,7 @@ import { UsersModule } from './users/users.module.js';
 import { BlueprintsModule } from './blueprints/blueprints.module.js';
 import { ServiceModule } from './service/service.module.js';
 import { ControllerModule } from './controller/controller.module.js';
+import { AiModule } from './ai/ai.module.js';
 
 export const { ObserveModule, ObserveInstrument } = createObserveModule();
 
@@ -33,6 +34,7 @@ export const { ObserveModule, ObserveInstrument } = createObserveModule();
     BlueprintsModule,
     ServiceModule,
     ControllerModule,
+    AiModule,
   ],
   controllers: [AppController],
   providers: [AppService],
