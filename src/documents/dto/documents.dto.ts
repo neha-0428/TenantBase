@@ -13,5 +13,10 @@ export const updateDocumentSchema = z.object({
     message: 'At least one of title or data must be provided',
 })
 
+export const improveDocumentSchema = z.object({
+  instruction: z.string().min(3).max(300).optional()
+})
+
 export type CreateDocumentDTO = z.infer<typeof createDocumentSchema>
 export type UpdateDocumentDTO = z.infer<typeof updateDocumentSchema>
+export type improveDocumentDTO = z.infer<typeof improveDocumentSchema>
