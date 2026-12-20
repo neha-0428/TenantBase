@@ -19,7 +19,7 @@ const aiResponseSchema = z.object({
 export class AiService {
   private readonly logger = new Logger(AiService.name);
   private readonly ai: GoogleGenAI | null;
-  private readonly model: 'gemini-3.8-flash';
+  private readonly model: string = 'gemini-3.8-flash';
   private readonly timeoutMs = 10_000;
 
   constructor() {
