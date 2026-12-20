@@ -5,7 +5,10 @@ import { ZodValidationPipe } from '../common/pipes/zod-validation.pipes.js';
 import { type CreateUserDTO, createUserSchema } from './dto/users.dto.js';
 import { RolesGuard } from '../auth/guards/roles.guard.js';
 import { Roles } from '../auth/decorators/roles.decorators.js';
+import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 
+@ApiTags('Users')
+@ApiBearerAuth()
 @Controller('users')
 @UseGuards(JwtAuthGuard, RolesGuard)
 @Roles('ADMIN')

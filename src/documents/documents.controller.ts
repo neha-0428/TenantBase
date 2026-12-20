@@ -21,11 +21,14 @@ import {
   type improveDocumentDTO,
   type UpdateDocumentDTO,
   updateDocumentSchema,
-  improveDocumentSchema
+  improveDocumentSchema,
 } from './dto/documents.dto.js';
 import { RolesGuard } from '../auth/guards/roles.guard.js';
 import { Roles } from '../auth/decorators/roles.decorators.js';
+import { ApiBearerAuth, ApiBody, ApiOperation, ApiTags } from '@nestjs/swagger';
 
+@ApiTags('Documents')
+@ApiBearerAuth()
 @Controller('documents')
 @UseGuards(JwtAuthGuard, RolesGuard)
 export class DocumentsController {
@@ -33,6 +36,33 @@ export class DocumentsController {
 
   @Post()
   @Roles('ADMIN', 'EDITOR')
+  @ApiOperation({
+    summary:
+      'Create a tenant-scoped document (optionally validated against a blueprint)',
+  })
+  @ApiBody({
+    schema: {
+      type: 'object',
+      required: ['title'],
+      properties: {
+        title: { type: 'string', example: 'Intro to Multi-Tenancy' },
+        blueprintId: {
+          type: 'string',
+          format: 'uuid',
+          example: 'optional-blueprint-uuid',
+        },
+        data: {
+          type: 'object',
+          example: {
+            slug: 'intro-to-multi-tenancy',
+            views: 0,
+            published: false,
+            tags: ['nestjs', 'postgres'],
+          },
+        },
+      },
+    },
+  })
   create(
     @Req() req: AuthenticatedRequest,
     @Body(new ZodValidationPipe(createDocumentSchema)) dto: CreateDocumentDTO,
@@ -70,6 +100,21 @@ export class DocumentsController {
 
   @Post(':id/improve')
   @Roles('ADMIN', 'EDITOR')
+  @ApiOperation({
+    summary:
+      'AI preview: polish document title & data using Gemini (Human-in-the-Loop)',
+  })
+  @ApiBody({
+    schema: {
+      type: 'object',
+      properties: {
+        instruction: {
+          type: 'string',
+          example: 'Fix grammar and make the tone more professional.',
+        },
+      },
+    },
+  })
   improve(
     @Req() req: AuthenticatedRequest,
     @Param('id') id: string,
